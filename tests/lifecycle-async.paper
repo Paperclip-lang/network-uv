@@ -1,0 +1,40 @@
+import { UvContext } from "@utils/uv-core";
+import { TcpListener } from "@network/uv";
+import { accept } from "@network/uv/async";
+import { spawn as spawnProcess } from "std:child_process";
+import { argv } from "std:process";
+import { Time } from "std:time";
+
+async function exercise(move context: UvContext, listener: i32, move node: string): i32 {
+    const handle = context.handle();
+    const first = accept(handle, listener);
+    await Time.sleep(10);
+    const duplicate = await accept(handle, listener);
+    if (duplicate.status >= 0) {
+        context.close();
+        return 1;
+    }
+    cancel(first);
+
+    const pending = accept(handle, listener);
+    // At this point no client will arrive and the next wake comes from a worker.
+    const child = await spawnProcess(node, ["-e", "setTimeout(() => {}, 50)"]);
+    const closed = context.close();
+    if (child.status != 0 || child.error.length != 0) return 2;
+    if (closed != 0) return 3;
+    const interrupted = await pending;
+    if (interrupted.status >= 0 || interrupted.status == duplicate.status) return 6;
+    return 0;
+}
+
+async function main(): i32 {
+    const args = argv;
+    if (args.length != 2) return 4;
+    const context = new UvContext();
+    const listener = new TcpListener(context, 0);
+    if (listener.openStatus() < 0) {
+        context.close();
+        return 5;
+    }
+    return await exercise(move context, listener.handle(), copy args[1]);
+}

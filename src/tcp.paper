@@ -12,6 +12,8 @@ export class TcpListener {
         return 0;
     }
 
+    handle(): i32 { return this.id; }
+
     localPort(context: UvContext): i32 {
         return context.tcpPort(this.id);
     }
@@ -31,6 +33,8 @@ export class TcpConnection {
     constructor(event: UvEvent) {
         this.id = event.handle;
     }
+
+    handle(): i32 { return this.id; }
 
     read(context: UvContext): i32 {
         return context.readTcp(this.id);

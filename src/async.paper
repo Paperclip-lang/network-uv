@@ -1,0 +1,18 @@
+import { closeTcpHandle } from "@utils/uv-core";
+import { UvAsyncEvent, awaitAccept, awaitRead, awaitWrite } from "@utils/uv-core/async";
+
+export async function accept(context: i32, listener: i32): UvAsyncEvent {
+    return await awaitAccept(context, listener);
+}
+
+export async function read(context: i32, socket: i32): UvAsyncEvent {
+    return await awaitRead(context, socket);
+}
+
+export async function write(context: i32, socket: i32, move bytes: u8[]): UvAsyncEvent {
+    return await awaitWrite(context, socket, move bytes);
+}
+
+export function close(context: i32, socket: i32): i32 {
+    return closeTcpHandle(context, socket);
+}
