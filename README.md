@@ -42,3 +42,31 @@ paper build examples/echo.paper -O2 -o build/echo
 On Windows, use `build/echo.exe` as the output and run `.\echo.exe` from `build`. The process starts on an ephemeral port and prints it before waiting for connections. The two-client test in the core checkout can also run against this example. Set `UV_CORE_ECHO` to the absolute path of the network echo executable and run `node --test ../utils-uv-core/tests/echo.test.mjs`.
 
 Build `examples/echo-async.paper` to run the same two-client test against the awaitable API. Build `tests/lifecycle-async.paper` to `build/lifecycle-async` (with `.exe` on Windows), then run `node --test tests/async.test.mjs` to check worker wake-ups and cancellation.
+
+## Build one executable
+
+With a Paper compiler that supports `--static-ffi`, the application can link the bridge and libuv into its executable. Leave out the static flags and install the `bridge` component to use the shared library.
+
+On Linux:
+
+```sh
+cmake --install ../utils-uv-core/build --component static --prefix build/static
+paper build examples/echo-async.paper -O2 \
+  --static-ffi ./paper_uv_core.so build/static/libpaper_uv_core_static.a \
+  --link-archive build/static/libuv.a \
+  --link-lib pthread --link-lib dl --link-lib rt \
+  -o build/dist/echo
+```
+
+On Windows with LLVM-MinGW:
+
+```powershell
+cmake --install ../utils-uv-core/build --component static --prefix build/static
+$uvLibs = foreach ($name in 'psapi','user32','advapi32','iphlpapi','userenv','ws2_32','dbghelp','ole32','shell32','synchronization') {
+    '--link-lib'
+    $name
+}
+paper build examples/echo-async.paper -O2 --static-ffi ./paper_uv_core.so build/static/libpaper_uv_core_static.a --link-archive build/static/libuv.a @uvLibs -o build/dist/echo.exe
+```
+
+The resulting executable can run without a copy of the bridge next to it. Standard operating-system libraries are loaded by the platform as usual.
