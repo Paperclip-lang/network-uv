@@ -10,7 +10,7 @@
 
 ## Awaitable TCP
 
-Import `accept`, `read`, `write` and `close` from `@network/uv/async`. This subpath requires the Paper compiler with `externalTask` and a rebuilt core bridge. Pass `context.handle()` and `listener.handle()` or a connected socket handle. Keep the context open while its tasks are running.
+Import `accept`, `read`, `write` and `close` from `@network/uv/async`. This subpath requires Paper 0.6.0. Pass `context.handle()` and `listener.handle()` or a connected socket handle. Keep the context open while its tasks are running.
 
 ```paper
 const incoming = await accept(context.handle(), listener.handle());
@@ -31,7 +31,7 @@ In this mode Paper drives the context automatically. `write` takes ownership of 
 
 ## Run the echo example from source
 
-Before registry publication, place the two package sources in `paper_modules/@utils/uv-core` and `paper_modules/@network/uv` in the project running the example. Each directory needs its `paperclip.json` and `src/`. With the two repositories checked out next to each other, [build the core bridge](https://github.com/Paperclip-lang/utils-uv-core#build-and-run) and then run these commands from the network repository.
+Install both packages with `paperclip add @network/uv`. The command also installs `@utils/uv-core`, including its prebuilt libraries. For local source development, place the two checkouts in the project's `paper_modules/@utils/uv-core` and `paper_modules/@network/uv`. With the two repositories checked out next to each other, [build the core bridge](https://github.com/Paperclip-lang/utils-uv-core#build-and-run) and then run these commands from the network repository.
 
 ```sh
 cmake --install ../utils-uv-core/build --component bridge --prefix build
