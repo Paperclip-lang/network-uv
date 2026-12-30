@@ -8,6 +8,27 @@
 - Drain events through `context.nextEvent()`. An accept event supplies a connection handle. Construct `new TcpConnection(event)` from an accept or subsequent connection event and use `read(context)`, `write(context, bytes)` or `close(context)` with the original context.
 - Wait for a read event or write completion before issuing another operation on that connection. Each read or write transfers up to 16 KiB. Close the connection after an end event or connection error. Close the context when the application is finished.
 
+## Awaitable TCP
+
+Import `accept`, `read`, `write` and `close` from `@network/uv/async`. This subpath requires the Paper compiler with `externalTask` and a rebuilt core bridge. Pass `context.handle()` and `listener.handle()` or a connected socket handle. Keep the context open while its tasks are running.
+
+```paper
+const incoming = await accept(context.handle(), listener.handle());
+if (incoming.status < 0) return incoming.status;
+const socket = incoming.takeConnection();
+const received = await read(context.handle(), socket);
+if (received.status == 0 && !received.isEnd()) {
+    const sent = await write(context.handle(), socket, copy received.bytes);
+    if (sent.status < 0) {
+        close(context.handle(), socket);
+        return sent.status;
+    }
+}
+return close(context.handle(), socket);
+```
+
+In this mode Paper drives the context automatically. `write` takes ownership of its byte buffer. Read results report EOF through `isEnd()` and failures through a negative `status`. Use one context for the pending TCP operations in an executor.
+
 ## Run the echo example from source
 
 Before registry publication, place the two package sources in `paper_modules/@utils/uv-core` and `paper_modules/@network/uv` in the project running the example. Each directory needs its `paperclip.json` and `src/`. With the two repositories checked out next to each other, [build the core bridge](https://github.com/Paperclip-lang/utils-uv-core#build-and-run) and then run these commands from the network repository.
@@ -19,3 +40,5 @@ paper build examples/echo.paper -O2 -o build/echo
 ```
 
 On Windows, use `build/echo.exe` as the output and run `.\echo.exe` from `build`. The process starts on an ephemeral port and prints it before waiting for connections. The two-client test in the core checkout can also run against this example. Set `UV_CORE_ECHO` to the absolute path of the network echo executable and run `node --test ../utils-uv-core/tests/echo.test.mjs`.
+
+Build `examples/echo-async.paper` to run the same two-client test against the awaitable API. Build `tests/lifecycle-async.paper` to `build/lifecycle-async` (with `.exe` on Windows), then run `node --test tests/async.test.mjs` to check worker wake-ups and cancellation.

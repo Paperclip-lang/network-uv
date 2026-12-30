@@ -7,7 +7,8 @@
   "repository": "https://github.com/Paperclip-lang/network-uv",
   "main": "./src/tcp.paper",
   "exports": {
-    ".": "./src/tcp.paper"
+    ".": "./src/tcp.paper",
+    "./async": "./src/async.paper"
   },
   "files": ["src", "examples", "README.md", "LICENSE"],
   "engines": {
