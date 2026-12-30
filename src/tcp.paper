@@ -1,0 +1,46 @@
+import { UvContext, UvEvent } from "@utils/uv-core";
+
+export class TcpListener {
+    private id: i32;
+
+    constructor(context: UvContext, port: u16) {
+        this.id = context.listenTcp(port);
+    }
+
+    openStatus(): i32 {
+        if (this.id < 0) return this.id;
+        return 0;
+    }
+
+    localPort(context: UvContext): i32 {
+        return context.tcpPort(this.id);
+    }
+
+    isListenerEvent(event: UvEvent): bool {
+        return event.handle == this.id;
+    }
+
+    close(context: UvContext): i32 {
+        return context.closeTcp(this.id);
+    }
+}
+
+export class TcpConnection {
+    private id: i32;
+
+    constructor(event: UvEvent) {
+        this.id = event.handle;
+    }
+
+    read(context: UvContext): i32 {
+        return context.readTcp(this.id);
+    }
+
+    write(context: UvContext, bytes: u8[]): i32 {
+        return context.writeTcp(this.id, bytes);
+    }
+
+    close(context: UvContext): i32 {
+        return context.closeTcp(this.id);
+    }
+}

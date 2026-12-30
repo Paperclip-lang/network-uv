@@ -1,0 +1,19 @@
+{
+  "manifestVersion": 1,
+  "name": "@network/uv",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "TCP listeners and connections for a shared libuv context in Paper.",
+  "repository": "https://github.com/Paperclip-lang/network-uv",
+  "main": "./src/tcp.paper",
+  "exports": {
+    ".": "./src/tcp.paper"
+  },
+  "files": ["src", "examples", "README.md", "LICENSE"],
+  "engines": {
+    "paper": ">=0.5.0 <0.6.0"
+  },
+  "dependencies": {
+    "@utils/uv-core": "0.1.0"
+  }
+}
