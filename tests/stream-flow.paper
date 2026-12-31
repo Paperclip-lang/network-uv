@@ -1,0 +1,63 @@
+import { bytes } from "std:bytes";
+import { Event } from "@utils/uv-core/events";
+import { TcpSocket, createServerWithClosure, serve } from "../src/socket";
+import { argv } from "std:process";
+
+when (target.os == "win32") {
+    extern function flushOutput(stream: usize): i32 from "ucrtbase.dll" as "fflush";
+} else when (target.os == "linux") {
+    extern function flushOutput(stream: usize): i32 from "libc.so.6" as "fflush";
+}
+
+function announce(line: string): void {
+    print(line);
+    unsafe { flushOutput(0); }
+}
+
+function flow(socket: TcpSocket): void {
+    socket.pause();
+    const writer = socket.writer();
+    socket.on("drain", move (event: Event) => {
+        announce("drain");
+        writer.resume();
+    });
+    socket.on("data", (event: Event) => { announce(bytes.toString(event.bytes)); });
+    socket.once("finish", () => { announce("finish"); });
+    socket.once("end", () => { announce("end"); });
+    socket.once("close", () => { announce("close"); });
+    const data = bytes.alloc(100000);
+    if (!socket.write(data)) announce("backpressure");
+    socket.end(bytes.fromString("tail"));
+}
+
+function overflow(socket: TcpSocket): void {
+    socket.once("error", (event: Event) => {
+        if (event.status < 0) announce("error");
+    });
+    socket.once("close", (event: Event) => {
+        if (event.status < 0) announce("failed close");
+    });
+    const data = bytes.alloc(1048577);
+    if (socket.writeStatus(data) < 0) announce("rejected");
+}
+
+function destroy(socket: TcpSocket): void {
+    socket.once("close", () => { announce("closed"); });
+    socket.once("error", () => { announce("unexpected error"); });
+    socket.destroy();
+}
+
+async function main(): i32 {
+    const args = argv;
+    let mode = "flow";
+    if (args.length > 1) mode = copy args[1];
+    const server = createServerWithClosure(move (socket: TcpSocket) => {
+        if (mode == "overflow") overflow(socket);
+        else if (mode == "destroy") destroy(socket);
+        else flow(socket);
+    });
+    const port = server.listen(0);
+    if (port < 0) return 1;
+    announce(`${port}`);
+    return await serve(move server);
+}

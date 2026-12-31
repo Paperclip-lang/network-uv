@@ -1,0 +1,33 @@
+import { Event } from "@utils/uv-core/events";
+import { TcpSocket, createServer, serve } from "../src/socket";
+
+when (target.os == "win32") {
+    extern function flushOutput(stream: usize): i32 from "ucrtbase.dll" as "fflush";
+} else when (target.os == "linux") {
+    extern function flushOutput(stream: usize): i32 from "libc.so.6" as "fflush";
+}
+
+function echo(socket: TcpSocket): void {
+    const writer = socket.writer();
+    const drain = copy writer;
+    socket.on("data", move (event: Event) => {
+        if (!writer.write(event.bytes)) writer.pause();
+    });
+    socket.on("drain", move (event: Event) => { drain.resume(); });
+    socket.once("end", () => { print("end"); });
+    socket.once("finish", () => { print("finish"); });
+    socket.once("error", (event: Event) => { print(`error ${event.status}`); });
+    socket.once("close", () => {
+        print("close");
+        unsafe { flushOutput(0); }
+    });
+}
+
+async function main(): i32 {
+    const server = createServer(echo);
+    const port = server.listen(0);
+    if (port < 0) return 1;
+    print(port);
+    unsafe { flushOutput(0); }
+    return await serve(move server);
+}

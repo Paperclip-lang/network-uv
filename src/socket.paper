@@ -1,0 +1,135 @@
+import { UvContext } from "@utils/uv-core";
+import { awaitTcpStream } from "@utils/uv-core/async";
+import { Event } from "@utils/uv-core/events";
+import { Stream } from "@utils/uv-core/stream";
+import { openTcpStream, tcpStreamWriter } from "@utils/uv-core/tcp-stream";
+import { accept, close } from "./async";
+import { TcpListener } from "./tcp";
+
+export class TcpSocket extends Stream {
+    private context: i32;
+    private socket: i32;
+    private status: i32;
+
+    constructor(context: i32, socket: i32) {
+        super(tcpStreamWriter(context, socket));
+        this.context = context;
+        this.socket = socket;
+        this.status = openTcpStream(context, socket);
+    }
+
+    contextHandle(): i32 { return this.context; }
+    handle(): i32 { return this.socket; }
+    openStatus(): i32 { return this.status; }
+
+    drop(): void { close(this.context, this.socket); }
+}
+
+export async function runSocket(move socket: TcpSocket): i32 {
+    const opened = socket.openStatus();
+    if (opened < 0) {
+        socket.emit("error", new Event([], opened));
+        socket.destroy();
+        socket.emit("close", new Event([], opened));
+        return opened;
+    }
+    const context = socket.contextHandle();
+    const handle = socket.handle();
+    let status: i32 = 0;
+    let readEnded = false;
+    let writeEnded = false;
+    while (!readEnded || !writeEnded) {
+        const incoming = await awaitTcpStream(context, handle);
+        status = incoming.status;
+        if (incoming.isClose() || status < 0) break;
+        if (incoming.isData()) {
+            socket.emit("data", new Event(copy incoming.bytes, 0));
+        } else if (incoming.isDrain()) {
+            socket.emit("drain");
+        } else if (incoming.isEnd()) {
+            readEnded = true;
+            socket.emit("end");
+            socket.end();
+        } else if (incoming.isFinish()) {
+            writeEnded = true;
+            socket.emit("finish");
+        }
+    }
+    if (status < 0) socket.emit("error", new Event([], status));
+    socket.destroy();
+    socket.emit("close", new Event([], status));
+    return status;
+}
+
+export class TcpServer {
+    private loop: UvContext;
+    private listener: i32;
+    private connection: closure (TcpSocket) => void;
+
+    constructor(move connection: closure (TcpSocket) => void) {
+        this.loop = new UvContext();
+        this.listener = 0;
+        this.connection = move connection;
+    }
+
+    listen(port: u16): i32 { return this.listen(port, "127.0.0.1"); }
+
+    listen(port: u16, host: string): i32 {
+        const status = this.loop.openStatus();
+        if (status < 0) return status;
+        if (this.listener > 0) return this.loop.tcpPort(this.listener);
+        const listener = new TcpListener(this.loop, port, host);
+        const opened = listener.openStatus();
+        if (opened < 0) return opened;
+        this.listener = listener.handle();
+        return listener.localPort(this.loop);
+    }
+
+    contextHandle(): i32 { return this.loop.handle(); }
+    listenerHandle(): i32 { return this.listener; }
+    copyConnectionHandler(): closure (TcpSocket) => void { return copy this.connection; }
+
+    drop(): void { this.loop.close(); }
+}
+
+export function createServer(connection: (TcpSocket) => void): TcpServer {
+    return new TcpServer((socket) => connection(socket));
+}
+
+export function createServerWithClosure(move connection: closure (TcpSocket) => void): TcpServer {
+    return new TcpServer(move connection);
+}
+
+async function serveSockets(context: i32, queue: Channel<i32>, move connection: closure (TcpSocket) => void): void {
+    while (true) {
+        const handle = await queue.receive();
+        const socket = new TcpSocket(context, handle);
+        if (socket.openStatus() >= 0) connection(socket);
+        await runSocket(move socket);
+    }
+}
+
+async function acceptSockets(context: i32, listener: i32, queue: Channel<i32>, workers: i32,
+                             move connection: closure (TcpSocket) => void): i32 {
+    if (workers > 0) {
+        const worker = serveSockets(context, queue, copy connection);
+        const status = await acceptSockets(context, listener, queue, workers - 1, move connection);
+        cancel(worker);
+        return status;
+    }
+    while (true) {
+        const incoming = await accept(context, listener);
+        if (incoming.status < 0) return incoming.status;
+        const handle = incoming.takeConnection();
+        const queued = await queue.send(handle);
+        if (!queued) close(context, handle);
+    }
+    return 0;
+}
+
+export async function serve(move server: TcpServer): i32 {
+    const listener = server.listenerHandle();
+    if (listener <= 0) return -1;
+    const queue = new Channel<i32>(16);
+    return await acceptSockets(server.contextHandle(), listener, queue, 16, server.copyConnectionHandler());
+}
