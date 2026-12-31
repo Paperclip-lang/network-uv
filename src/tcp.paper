@@ -7,6 +7,10 @@ export class TcpListener {
         this.id = context.listenTcp(port);
     }
 
+    constructor(context: UvContext, port: u16, host: string) {
+        this.id = context.listenTcp(port, host);
+    }
+
     openStatus(): i32 {
         if (this.id < 0) return this.id;
         return 0;

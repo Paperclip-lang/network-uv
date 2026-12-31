@@ -4,7 +4,7 @@
 
 ## TCP API
 
-- Construct `new TcpListener(context, port)` and check `openStatus()`. The prototype binds to `127.0.0.1`. Port zero requests an ephemeral port. Use `listener.localPort(context)` to read it.
+- Construct `new TcpListener(context, port)` and check `openStatus()`. It binds to `127.0.0.1` by default. Pass an IPv4 address, IPv6 address or hostname as a third argument to choose the bind address. Hostnames resolve synchronously when the listener is created. Port zero requests an ephemeral port. Use `listener.localPort(context)` to read it.
 - Drain events through `context.nextEvent()`. An accept event supplies a connection handle. Construct `new TcpConnection(event)` from an accept or subsequent connection event and use `read(context)`, `write(context, bytes)` or `close(context)` with the original context.
 - Wait for a read event or write completion before issuing another operation on that connection. Each read or write transfers up to 16 KiB. Close the connection after an end event or connection error. Close the context when the application is finished.
 
@@ -28,6 +28,8 @@ return close(context.handle(), socket);
 ```
 
 In this mode Paper drives the context automatically. `write` takes ownership of its byte buffer. Read results report EOF through `isEnd()` and failures through a negative `status`. Use one context for the pending TCP operations in an executor.
+
+`interruptRead(context, socket)` gives the pending or next read a timeout result while keeping the connection available for writes. An HTTP server can use this to send its timeout response before it closes the connection.
 
 ## Run the echo example from source
 
