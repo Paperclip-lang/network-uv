@@ -11,6 +11,7 @@ async function exercise(move context: UvContext, listener: i32, move node: strin
     await Time.sleep(10);
     const duplicate = await accept(handle, listener);
     if (duplicate.status >= 0) {
+        cancel(first);
         context.close();
         return 1;
     }
@@ -20,8 +21,11 @@ async function exercise(move context: UvContext, listener: i32, move node: strin
     // At this point no client will arrive and the next wake comes from a worker.
     const child = await spawnProcess(node, ["-e", "setTimeout(() => {}, 50)"]);
     const closed = context.close();
-    if (child.status != 0 || child.error.length != 0) return 2;
-    if (closed != 0) return 3;
+    if (child.status != 0 || child.error.length != 0 || closed != 0) {
+        cancel(pending);
+        if (closed != 0) return 3;
+        return 2;
+    }
     const interrupted = await pending;
     if (interrupted.status >= 0 || interrupted.status == duplicate.status) return 6;
     return 0;

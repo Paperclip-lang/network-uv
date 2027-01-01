@@ -33,10 +33,17 @@ async function echo(context: i32, socket: i32): i32 {
 async function serve(context: i32, listener: i32, port: i32): i32 {
     const announced = announce(port);
     const first = await accept(context, listener);
-    if (first.status < 0) return first.status;
+    if (first.status < 0) {
+        cancel(announced);
+        return first.status;
+    }
     const firstEcho = echo(context, first.takeConnection());
     const second = await accept(context, listener);
-    if (second.status < 0) return second.status;
+    if (second.status < 0) {
+        cancel(firstEcho);
+        cancel(announced);
+        return second.status;
+    }
     const secondStatus = await echo(context, second.takeConnection());
     const firstStatus = await firstEcho;
     const announceStatus = await announced;
