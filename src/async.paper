@@ -1,5 +1,5 @@
 import { closeTcpHandle, interruptTcpRead } from "@utils/uv-core";
-import { UvAsyncEvent, awaitAccept, awaitRead, awaitWrite } from "@utils/uv-core/async";
+import { UvAsyncEvent, awaitAccept, awaitConnect, awaitRead, awaitWrite } from "@utils/uv-core/async";
 
 export async function accept(context: i32, listener: i32): UvAsyncEvent {
     return await awaitAccept(context, listener);
@@ -19,4 +19,9 @@ export function close(context: i32, socket: i32): i32 {
 
 export function interruptRead(context: i32, socket: i32): i32 {
     return interruptTcpRead(context, socket);
+}
+
+
+export async function connect(context: i32, move host: string, port: u16): UvAsyncEvent {
+    return await awaitConnect(context, move host, port);
 }

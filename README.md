@@ -51,7 +51,7 @@ The example [`examples/echo-stream.paper`](examples/echo-stream.paper) binds to 
 
 ## Awaitable TCP
 
-Import `accept`, `read`, `write` and `close` from `@network/uv/async`. This subpath requires Paper 0.6.0. Pass `context.handle()` and `listener.handle()` or a connected socket handle. Keep the context open while its tasks are running.
+Import `accept`, `connect`, `read`, `write` and `close` from `@network/uv/async`. An outgoing `await connect(context, move host, port)` returns a connection event from which you take the handle with `takeConnection()`. This subpath requires Paper 0.6.0. Pass `context.handle()` and `listener.handle()` or a connected socket handle. Keep the context open while its tasks are running.
 
 ```paper
 const incoming = await accept(context.handle(), listener.handle());
